@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>勉強管理ツール</title>
+<style>
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #263348;
+  --border: #334155;
+  --accent: #6366f1;
+  --accent2: #818cf8;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --text: #f1f5f9;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Helvetica Neue', Arial, 'Hiragino Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+
+/* HEADER */
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+header h1 { font-size: 18px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+header h1 span { font-size: 20px; }
+.header-right { display: flex; align-items: center; gap: 10px; }
+.btn { padding: 8px 16px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .15s; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--surface2); color: var(--text); }
+.btn-sm { padding: 5px 12px; font-size: 12px; }
+.btn-danger { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; }
+.btn-danger:hover { background: #991b1b; }
+
+/* LAYOUT */
+.app { display: flex; flex: 1; overflow: hidden; height: calc(100vh - 57px); }
+.sidebar { width: 260px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto; }
+.main { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* SIDEBAR */
+.sidebar-title { padding: 16px 16px 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--text3); }
+.material-item { padding: 12px 16px; cursor: pointer; border-left: 3px solid transparent; transition: all .15s; }
+.material-item:hover { background: var(--surface2); }
+.material-item.active { background: var(--surface2); border-left-color: var(--accent); }
+.material-item .mat-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.material-item .mat-progress { font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 6px; }
+.mini-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.mini-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .3s; }
+.sidebar-add { padding: 12px 16px; border-top: 1px solid var(--border); margin-top: auto; }
+
+/* EMPTY STATE */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60%; color: var(--text3); text-align: center; gap: 12px; }
+.empty-state .icon { font-size: 48px; }
+.empty-state p { font-size: 14px; }
+
+/* MATERIAL DETAIL */
+.mat-header { margin-bottom: 24px; }
+.mat-header h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.mat-header .mat-meta { font-size: 13px; color: var(--text3); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mat-header .mat-meta button { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; text-decoration: underline; }
+.mat-header .mat-meta button:hover { color: var(--red); }
+
+/* STATS GRID */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.stat-card .label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.stat-card .value { font-size: 22px; font-weight: 700; color: var(--text); }
+.stat-card .sub { font-size: 12px; color: var(--text2); margin-top: 4px; }
+.stat-card.highlight { border-color: var(--accent); background: #1e1f3a; }
+.stat-card .value.ok { color: var(--green); }
+.stat-card .value.warn { color: var(--yellow); }
+.stat-card .value.danger { color: var(--red); }
+
+/* PROGRESS BAR */
+.progress-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.progress-section .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.progress-section .progress-pct { font-size: 24px; font-weight: 700; color: var(--accent); }
+.progress-bar { height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 5px; transition: width .5s ease; }
+
+/* LOG INPUT */
+.log-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.log-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.log-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group label { font-size: 11px; color: var(--text3); font-weight: 600; }
+input, select, textarea { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 13px; outline: none; font-family: inherit; }
+input:focus, select:focus { border-color: var(--accent); }
+.log-history { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+.log-history-title { font-size: 11px; color: var(--text3); font-weight: 700; margin-bottom: 10px; text-transform: uppercase; }
+.log-list { display: flex; flex-direction: column; gap: 6px; max-height: 400px; overflow-y: auto; }
+.log-item { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.log-item:last-child { border-bottom: none; }
+.log-item .log-date { color: var(--text3); }
+.log-item .log-pages { font-weight: 700; color: var(--accent2); }
+.log-item .log-del { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; line-height: 1; }
+.log-item .log-del:hover { color: var(--red); }
+
+/* SETTINGS SECTION */
+.settings-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.settings-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end; }
+
+/* CHART */
+.chart-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 24px; }
+.chart-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.chart-wrap { position: relative; height: 180px; }
+
+/* MODAL */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 440px; max-width: 95vw; }
+.modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 18px; }
+.modal-form { display: flex; flex-direction: column; gap: 14px; }
+.modal-form .form-group { gap: 6px; }
+.modal-form label { font-size: 12px; color: var(--text2); font-weight: 600; }
+.modal-form input, .modal-form select { width: 100%; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* QR MODAL */
+.qr-box { text-align: center; }
+.qr-box canvas, .qr-box img { margin: 16px auto; display: block; border-radius: 8px; background: white; padding: 12px; }
+.qr-box p { font-size: 12px; color: var(--text3); }
+
+/* STREAK */
+.streak-badge { display: inline-flex; align-items: center; gap: 4px; background: #431407; color: #fb923c; border-radius: 20px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+
+/* PACE INDICATOR */
+.pace-indicator { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.pace-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* LOG TABS */
+.log-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+.log-tab { padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--text3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .15s; background: none; border-top: none; border-left: none; border-right: none; }
+.log-tab:hover { color: var(--text); }
+.log-tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+.log-tab-panel { display: none; }
+.log-tab-panel.active { display: block; }
+.range-preview { margin-top: 10px; background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 12px; color: var(--text2); }
+.range-preview strong { color: var(--accent2); }
+
+/* INPUT MODE TOGGLE */
+.input-mode-toggle { display: flex; gap: 0; margin-bottom: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; width: fit-content; }
+.input-mode-btn { padding: 5px 14px; font-size: 12px; font-weight: 600; color: var(--text3); cursor: pointer; background: transparent; border: none; transition: all .15s; }
+.input-mode-btn.active { background: var(--accent); color: white; }
+.input-mode-btn:hover:not(.active) { background: var(--surface2); color: var(--text); }
+.page-hint { margin-top: 8px; padding: 8px 12px; background: var(--surface2); border-radius: var(--radius-sm); font-size: 12px; color: var(--text2); }
+.page-hint .diff { font-weight: 700; color: var(--accent2); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+@media (max-width: 640px) {
+  .app { flex-direction: column; height: auto; }
+  .sidebar { width: 100%; height: auto; max-height: 200px; border-right: none; border-bottom: 1px solid var(--border); }
+  .main { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>📚</span> 勉強管理ツール</h1>
+  <div class="header-right">
+    <div id="streakBadge" class="streak-badge" style="display:none">🔥 <span id="streakCount">0</span>日連続</div>
+    <button class="btn btn-ghost btn-sm" id="syncBtn" onclick="openSyncModal()" title="クラウド同期">☁️ 同期</button>
+    <button class="btn btn-ghost btn-sm" onclick="showQR()">📱 QRコード</button>
+    <button class="btn btn-primary btn-sm" onclick="openAddModal()">＋ 教材を追加</button>
+  </div>
+</header>
+
+<div class="app">
+  <nav class="sidebar">
+    <div class="sidebar-title">教材一覧</div>
+    <div id="sidebarList"></div>
+    <div class="sidebar-add">
+      <button class="btn btn-ghost" style="width:100%" onclick="openAddModal()">＋ 教材を追加</button>
+    </div>
+  </nav>
+  <main class="main" id="mainContent">
+    <div class="empty-state">
+      <div class="icon">📖</div>
+      <p>左上の「＋ 教材を追加」から<br>勉強する教材を登録してください</p>
+    </div>
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="addModal" style="display:none" onclick="closeModal(event,'addModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 id="modalTitle">教材を追加</h3>
+    <div class="modal-form">
+      <input type="hidden" id="editId">
+      <div class="form-group">
+        <label>教材名</label>
+        <input type="text" id="matTitle" placeholder="例：英単語帳 TOEIC 990点">
+      </div>
+      <div class="modal-row">
+        <div class="form-group">
+          <label>総ページ数 / 総問題数</label>
+          <input type="number" id="matTotal" placeholder="300" min="1">
+        </div>
+        <div class="form-group">
+          <label>単位</label>
+          <select id="matUnit">
+            <option value="ページ">ページ</option>
+            <option value="問">問</option>
+            <option value="章">章</option>
+            <option value="レッスン">レッスン</option>
+            <option value="単語">単語</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-row">
+        <div class="form-group">
+          <label>開始日</label>
+          <input type="date" id="matStart">
+        </div>
+        <div class="form-group">
+          <label>目標日（任意）</label>
+          <input type="date" id="matTarget">
+        </div>
+      </div>
+      <div class="modal-row">
+        <div class="form-group">
+          <label>バッファー（余裕日数 %）<br><small style="color:var(--text3)">目標日の何%を予備日として確保</small></label>
+          <input type="number" id="matBuffer" value="10" min="0" max="50" placeholder="10">
+        </div>
+        <div class="form-group">
+          <label>ペース計算（直近 N 日）</label>
+          <select id="matPaceDays">
+            <option value="7">直近7日</option>
+            <option value="14">直近14日</option>
+            <option value="30">直近30日</option>
+            <option value="0">全期間</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeAddModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveMaterial()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- SYNC MODAL -->
+<div class="modal-overlay" id="syncModal" style="display:none" onclick="closeModal(event,'syncModal')">
+  <div class="modal" style="width:500px" onclick="event.stopPropagation()">
+    <h3>☁️ クラウド同期（Firebase）</h3>
+    <div id="syncSetupView">
+      <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px;font-size:12px;color:var(--text2);line-height:1.8">
+        <strong style="color:var(--text)">初回セットアップ（無料・5分）</strong><br>
+        ① <a href="https://console.firebase.google.com" target="_blank" style="color:var(--accent2)">console.firebase.google.com</a> でプロジェクト作成<br>
+        ② 左メニュー「構築」→「Realtime Database」→「データベースを作成」<br>
+        ③ 「ルール」タブで以下に変更して公開：<br>
+        <code style="display:block;background:var(--bg);padding:6px 10px;border-radius:6px;margin:6px 0;color:var(--accent2);font-size:11px">{ "rules": { ".read": true, ".write": true } }</code>
+        ④ 「データ」タブのURLをコピー（例：https://xxx-default-rtdb.firebaseio.com）
+      </div>
+      <div class="modal-form">
+        <div class="form-group">
+          <label>Firebase データベース URL</label>
+          <input type="url" id="syncFirebaseUrl" placeholder="https://your-project-default-rtdb.firebaseio.com" style="width:100%">
+        </div>
+        <div class="form-group">
+          <label>同期キー <span style="color:var(--text3);font-weight:400">（デバイス間で共有する合言葉）</span></label>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="syncKey" placeholder="例：mystudy2024" style="flex:1">
+            <button class="btn btn-ghost btn-sm" onclick="generateSyncKey()">自動生成</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="syncStatusView" style="display:none">
+      <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px;font-size:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="color:var(--text3)">同期キー</span>
+          <code id="syncKeyDisplay" style="color:var(--accent2);font-size:13px"></code>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="color:var(--text3)">最終同期</span>
+          <span id="syncLastTime" style="color:var(--text2);font-size:12px">—</span>
+        </div>
+      </div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:12px">スマホでも同じ Firebase URL と同期キーを入力すればデータが共有されます。</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="pushToCloud(true)">⬆️ 今すぐアップロード</button>
+        <button class="btn btn-ghost btn-sm" onclick="pullFromCloud(true)">⬇️ 今すぐダウンロード</button>
+        <button class="btn btn-danger btn-sm" onclick="disconnectSync()">同期を解除</button>
+      </div>
+    </div>
+    <div class="modal-actions" style="margin-top:18px">
+      <button class="btn btn-ghost" onclick="document.getElementById('syncModal').style.display='none'">閉じる</button>
+      <button class="btn btn-primary" id="syncSaveBtn" onclick="saveSyncConfig()">接続する</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR MODAL -->
+<div class="modal-overlay" id="qrModal" style="display:none" onclick="closeModal(event,'qrModal')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3>📱 スマートフォンでアクセス</h3>
+    <div class="qr-box">
+      <img id="qrImg" src="" alt="QR Code" width="180" height="180" style="border-radius:8px">
+      <p id="qrUrl" style="margin-top:8px;font-size:11px;word-break:break-all;color:var(--text2)"></p>
+      <div style="margin-top:12px;background:var(--surface2);border-radius:8px;padding:10px;text-align:left">
+        <p style="font-size:11px;color:var(--text3);margin-bottom:6px">📡 スマホからアクセスするには：</p>
+        <p style="font-size:11px;color:var(--text2)">① ターミナルで以下を実行（Documents フォルダで）</p>
+        <code style="display:block;background:var(--bg);padding:6px 10px;border-radius:6px;font-size:12px;margin:6px 0;color:var(--accent2)">cd ~/Documents && python3 -m http.server 8080</code>
+        <p style="font-size:11px;color:var(--text2)">② スマホのブラウザで <code style="color:var(--accent2)">http://[MACのIP]:8080/study-tracker.html</code> へアクセス</p>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="document.getElementById('qrModal').style.display='none'">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────
+let db = { materials: [], sessions: [] };
+
+function load() {
+  const raw = localStorage.getItem('studyTracker');
+  if (raw) db = JSON.parse(raw);
+  // 一度だけ実行：旧コード（UTC基準）で保存されたセッション日付を+1日して修正
+  if (!db.migrated_tz_v1) {
+    db.sessions.forEach(s => {
+      // ローカル日付に変換（旧コードは1日前にずれていた）
+      const d = new Date(s.date + 'T00:00:00');
+      d.setDate(d.getDate() + 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      s.date = `${y}-${m}-${dd}`;
+    });
+    db.migrated_tz_v1 = true;
+    save();
+  }
+}
+function save() {
+  localStorage.setItem('studyTracker', JSON.stringify(db));
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+// Format page counts: show decimals only when needed
+function fmtPages(n) {
+  if (n === undefined || n === null || isNaN(n)) return '—';
+  return Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+}
+function today() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+function parseDate(s) { return s ? new Date(s + 'T00:00:00') : null; }
+function formatDate(s) {
+  if (!s) return '—';
+  const d = parseDate(s);
+  return d.toLocaleDateString('ja-JP', { year:'numeric', month:'short', day:'numeric' });
+}
+function diffDays(a, b) {
+  // days from a to b (b - a)
+  const da = typeof a === 'string' ? parseDate(a) : a;
+  const db2 = typeof b === 'string' ? parseDate(b) : b;
+  return Math.ceil((db2 - da) / 86400000);
+}
+function addDays(dateStr, n) {
+  const d = parseDate(dateStr);
+  d.setDate(d.getDate() + n);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
+// ── CALCULATIONS ──────────────────────────────────────
+function getMaterial(id) { return db.materials.find(m => m.id === id); }
+
+// Total pages read up to (but NOT including) a given date
+function getCumulativeBeforeDate(matId, beforeDate) {
+  return db.sessions
+    .filter(s => s.materialId === matId && s.date < beforeDate)
+    .reduce((sum, s) => sum + s.pages, 0);
+}
+
+// Total pages read up to and including a given date
+function getCumulativeUpToDate(matId, upToDate) {
+  return db.sessions
+    .filter(s => s.materialId === matId && s.date <= upToDate)
+    .reduce((sum, s) => sum + s.pages, 0);
+}
+
+function getSessionsForMaterial(matId) {
+  return db.sessions.filter(s => s.materialId === matId).sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function calcStats(matId) {
+  const mat = getMaterial(matId);
+  const sessions = getSessionsForMaterial(matId);
+
+  const pagesRead = sessions.reduce((sum, s) => sum + s.pages, 0);
+  const remaining = Math.max(0, mat.total - pagesRead);
+  const progressPct = Math.min(100, (pagesRead / mat.total) * 100);
+
+  // Pace calculation over selected window
+  const now = today();
+  let paceSessions = sessions;
+  if (mat.paceDays > 0) {
+    const cutoff = addDays(now, -mat.paceDays);
+    paceSessions = sessions.filter(s => s.date >= cutoff);
+  }
+  const pacePagesSum = paceSessions.reduce((sum, s) => sum + s.pages, 0);
+
+  let pace = 0;
+  const paceEndDate = now;
+  if (paceSessions.length > 0) {
+    const firstDate = paceSessions[0].date;
+    const elapsed   = Math.max(1, diffDays(firstDate, now) + 1);
+    const paceWindow = mat.paceDays > 0 ? Math.min(mat.paceDays, elapsed) : elapsed;
+    pace = pacePagesSum / paceWindow;
+  }
+
+  // ETA at current pace
+  let etaDate = null;
+  let etaDays = null;
+  if (pace > 0 && remaining > 0) {
+    etaDays = Math.ceil(remaining / pace);
+    etaDate = addDays(now, etaDays);
+  } else if (remaining === 0) {
+    etaDate = now;
+    etaDays = 0;
+  }
+
+  // Required pace to meet target (with buffer)
+  let requiredPace = null;
+  let daysToTarget = null;
+  let effectiveDays = null;
+  let bufferDays = null;
+  if (mat.target) {
+    daysToTarget = diffDays(now, mat.target);
+    bufferDays = Math.floor(daysToTarget * (mat.buffer / 100));
+    effectiveDays = Math.max(1, daysToTarget - bufferDays);
+    requiredPace = remaining / effectiveDays;
+  }
+
+  // Streak
+  const streak = calcStreak(matId);
+  return { pagesRead, remaining, progressPct, pace, etaDate, etaDays, requiredPace, daysToTarget, effectiveDays, bufferDays, streak, paceEndDate };
+}
+
+function calcStreak(matId) {
+  const sessions = getSessionsForMaterial(matId);
+  if (sessions.length === 0) return 0;
+  const dateSet = new Set(sessions.map(s => s.date));
+  let count = 0;
+  let d = today();
+  while (dateSet.has(d)) {
+    count++;
+    d = addDays(d, -1);
+  }
+  return count;
+}
+
+function calcOverallStreak() {
+  const dateSet = new Set(db.sessions.map(s => s.date));
+  let count = 0;
+  let d = today();
+  while (dateSet.has(d)) {
+    count++;
+    d = addDays(d, -1);
+  }
+  return count;
+}
+
+// ── STATE ─────────────────────────────────────────────
+let activeMaterialId = null;
+let activeLogTab = 'single';  // remember tab between renders
+
+// ── SIDEBAR ───────────────────────────────────────────
+function renderSidebar() {
+  const el = document.getElementById('sidebarList');
+  if (db.materials.length === 0) {
+    el.innerHTML = '<div style="padding:12px 16px;font-size:12px;color:var(--text3)">教材がありません</div>';
+    return;
+  }
+  el.innerHTML = db.materials.map(mat => {
+    const sessions = getSessionsForMaterial(mat.id);
+    const pagesRead = sessions.reduce((sum, s) => sum + s.pages, 0);
+    const pct = Math.min(100, (pagesRead / mat.total) * 100).toFixed(0);
+    return `<div class="material-item ${mat.id === activeMaterialId ? 'active' : ''}"
+      data-mat-id="${mat.id}" onclick="selectMaterial('${mat.id}')">
+      <div class="mat-title">${mat.title}</div>
+      <div class="mat-progress">
+        <div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div>
+        <span class="pct-text">${pct}%</span>
+      </div>
+    </div>`;
+  }).join('');
+  updateStreakBadge();
+}
+
+// サイドバーの1教材だけ差分更新（全再構築しない）
+function updateSidebarItem(matId) {
+  const mat = getMaterial(matId);
+  if (!mat) return;
+  const item = document.querySelector(`[data-mat-id="${matId}"]`);
+  if (!item) { renderSidebar(); return; } // 見つからなければフォールバック
+  const pagesRead = db.sessions
+    .filter(s => s.materialId === matId)
+    .reduce((sum, s) => sum + s.pages, 0);
+  const pct = Math.min(100, (pagesRead / mat.total) * 100).toFixed(0);
+  item.querySelector('.mini-bar-fill').style.width = pct + '%';
+  item.querySelector('.pct-text').textContent = pct + '%';
+}
+
+function updateStreakBadge() {
+  const streak = calcOverallStreak();
+  const badge = document.getElementById('streakBadge');
+  const count = document.getElementById('streakCount');
+  if (badge) { badge.style.display = streak > 0 ? 'inline-flex' : 'none'; }
+  if (count) count.textContent = streak;
+}
+
+// ── MAIN CONTENT ──────────────────────────────────────
+let chartInstance = null; // unused after Chart.js removal — kept for safety
+
+function selectMaterial(id) {
+  activeMaterialId = id;
+  renderSidebar();
+  renderMain();
+}
+
+function renderMain() {
+  const main = document.getElementById('mainContent');
+  if (!activeMaterialId) {
+    main.innerHTML = `<div class="empty-state"><div class="icon">📖</div><p>教材を選択してください</p></div>`;
+    return;
+  }
+  const mat = getMaterial(activeMaterialId);
+  if (!mat) return;
+  const s = calcStats(activeMaterialId);
+  const sessions = getSessionsForMaterial(activeMaterialId);
+
+  const todaySession = sessions.find(s2 => s2.date === today());
+
+  main.innerHTML = `
+    <div class="mat-header">
+      <h2>${mat.title}</h2>
+      <div class="mat-meta">
+        <span>開始日: ${formatDate(mat.start)}</span>
+        ${mat.target ? `<span>目標日: ${formatDate(mat.target)}</span>` : ''}
+        <span>バッファー: ${mat.buffer}%</span>
+        <button onclick="openEditModal('${mat.id}')">編集</button>
+        <button onclick="deleteMaterial('${mat.id}')">削除</button>
+      </div>
+    </div>
+
+    <div id="dyn-progress" class="progress-section">
+      <div class="progress-header">
+        <span style="font-weight:600">進捗</span>
+        <span>${fmtPages(s.pagesRead)} / ${fmtPages(mat.total)} ${mat.unit} &nbsp;｜&nbsp; 残り <strong>${fmtPages(s.remaining)} ${mat.unit}</strong></span>
+        <span class="progress-pct">${s.progressPct.toFixed(1)}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${s.progressPct}%"></div>
+      </div>
+    </div>
+
+    <div id="dyn-stats" class="stats-grid">
+      ${buildStatsHTML(mat, s)}
+    </div><!-- /dyn-stats -->
+
+    <div class="log-section">
+      <h3>📝 学習記録</h3>
+
+      <div class="log-tabs">
+        <button class="log-tab active" id="tab-single" onclick="switchLogTab('single')">1日単位</button>
+        <button class="log-tab" id="tab-range" onclick="switchLogTab('range')">📅 期間まとめ入力</button>
+      </div>
+
+      <!-- 1日単位 -->
+      <div class="log-tab-panel active" id="panel-single">
+        <!-- モード切り替え -->
+        <div class="input-mode-toggle">
+          <button class="input-mode-btn active" id="modeBtn-delta" onclick="switchInputMode('delta')">読んだ量</button>
+          <button class="input-mode-btn" id="modeBtn-cumul" onclick="switchInputMode('cumul')">〇ページまで</button>
+        </div>
+
+        <div class="log-form">
+          <div class="form-group">
+            <label>日付</label>
+            <input type="date" id="logDate" value="${today()}" onchange="updatePageHint()">
+          </div>
+
+          <!-- 読んだ量モード -->
+          <div id="mode-delta" class="form-group">
+            <label>読んだ${mat.unit}数</label>
+            <input type="number" id="logPages" min="0.1" step="0.1" placeholder="10"
+              style="width:110px" onkeydown="if(event.key==='Enter')addLog()">
+          </div>
+
+          <!-- 〇ページまでモード -->
+          <div id="mode-cumul" style="display:none" class="form-group">
+            <label>${mat.unit}まで読んだ（累計）</label>
+            <input type="number" id="logPageUntil" min="0.1" step="0.1" placeholder="150"
+              style="width:110px" oninput="updatePageHint()" onkeydown="if(event.key==='Enter')addLog()">
+          </div>
+
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" onclick="addLog()">記録する</button>
+          </div>
+          <div id="dyn-today"></div>
+        </div>
+
+        <!-- ページ指定時のヒント -->
+        <div class="page-hint" id="pageHint" style="display:none"></div>
+      </div>
+
+      <!-- 期間まとめ入力 -->
+      <div class="log-tab-panel" id="panel-range">
+        <div class="log-form" style="flex-wrap:wrap">
+          <div class="form-group">
+            <label>開始日</label>
+            <input type="date" id="rangeStart" style="width:150px" onchange="updateRangePreview()">
+          </div>
+          <div class="form-group">
+            <label>終了日</label>
+            <input type="date" id="rangeEnd" value="${today()}" style="width:150px" onchange="updateRangePreview()">
+          </div>
+          <div class="form-group">
+            <label>期間合計 ${mat.unit}数</label>
+            <input type="number" id="rangePages" min="0.1" step="0.1" placeholder="100" style="width:110px" onchange="updateRangePreview()" oninput="updateRangePreview()">
+          </div>
+          <div class="form-group">
+            <label>配分方法</label>
+            <select id="rangeMode" onchange="updateRangePreview()" style="width:130px">
+              <option value="even">均等に配分</option>
+              <option value="first">最初の日にまとめて</option>
+              <option value="last">最後の日にまとめて</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>&nbsp;</label>
+            <button class="btn btn-primary" onclick="addLogRange()">まとめて記録</button>
+          </div>
+        </div>
+        <div class="range-preview" id="rangePreview" style="display:none"></div>
+      </div>
+
+      <div class="log-history">
+        <div class="log-history-title">学習履歴</div>
+        <div class="log-list" id="dyn-history">
+          ${buildHistoryHTML(sessions, mat)}
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <h3>📊 日別学習量</h3>
+      <div class="chart-wrap">
+        <canvas id="studyChart"></canvas>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>⚙️ 設定</h3>
+      <div class="settings-grid">
+        <div class="form-group">
+          <label>目標日</label>
+          <input type="date" id="settingTarget" value="${mat.target || ''}" onchange="updateSetting('target', this.value)">
+        </div>
+        <div class="form-group">
+          <label>バッファー（予備日の割合 %）</label>
+          <input type="number" id="settingBuffer" value="${mat.buffer}" min="0" max="50" onchange="updateSetting('buffer', this.value)">
+        </div>
+        <div class="form-group">
+          <label>ペース計算ウィンドウ</label>
+          <select id="settingPace" onchange="updateSetting('paceDays', this.value)">
+            <option value="7" ${mat.paceDays==7?'selected':''}>直近7日</option>
+            <option value="14" ${mat.paceDays==14?'selected':''}>直近14日</option>
+            <option value="30" ${mat.paceDays==30?'selected':''}>直近30日</option>
+            <option value="0" ${mat.paceDays==0?'selected':''}>全期間</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-danger btn-sm" onclick="clearAllSessions()">🗑️ この教材の記録をすべて削除</button>
+      </div>
+    </div>
+  `;
+
+  // Set initial dyn-today content
+  const dynToday = document.getElementById('dyn-today');
+  if (dynToday && todaySession) {
+    dynToday.innerHTML = `<div style="font-size:13px;color:var(--green);padding:8px 0">今日: ${fmtPages(todaySession.pages)} ${mat.unit}記録済み</div>`;
+  }
+
+  renderChart(activeMaterialId);
+  // restore log tab & input mode
+  if (activeLogTab === 'range') switchLogTab('range');
+  if (activeInputMode === 'cumul') switchInputMode('cumul');
+}
+
+function renderChart(matId) {
+  const mat = getMaterial(matId);
+  if (!mat) return;
+  const sessions = getSessionsForMaterial(matId);
+  const canvas = document.getElementById('studyChart');
+  if (!canvas) return;
+
+  const sessMap = {};
+  sessions.forEach(s => { sessMap[s.date] = (sessMap[s.date] || 0) + s.pages; });
+
+  // 直近 60 日分のデータを作成
+  const maxDays = 60;
+  const labels = [], data = [];
+  for (let i = maxDays - 1; i >= 0; i--) {
+    const d = addDays(today(), -i);
+    labels.push(d.slice(5)); // "MM-DD"
+    data.push(sessMap[d] || 0);
+  }
+
+  const maxVal = Math.max(...data, 1);
+  const dpr    = window.devicePixelRatio || 1;
+  const W      = canvas.offsetWidth  || 600;
+  const H      = canvas.offsetHeight || 180;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+
+  const ctx  = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const PAD_L = 36, PAD_R = 8, PAD_T = 12, PAD_B = 28;
+  const chartW = W - PAD_L - PAD_R;
+  const chartH = H - PAD_T - PAD_B;
+  const barW   = Math.max(2, chartW / maxDays - 2);
+  const step   = chartW / maxDays;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // グリッド & Y軸ラベル
+  ctx.strokeStyle = 'rgba(51,65,85,0.6)';
+  ctx.fillStyle   = '#64748b';
+  ctx.font        = `${10 * dpr / dpr}px sans-serif`;
+  ctx.textAlign   = 'right';
+  const ySteps = 4;
+  for (let i = 0; i <= ySteps; i++) {
+    const v = (maxVal / ySteps * i);
+    const y = PAD_T + chartH - (chartH * i / ySteps);
+    ctx.beginPath();
+    ctx.moveTo(PAD_L, y); ctx.lineTo(W - PAD_R, y);
+    ctx.globalAlpha = 0.4; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillText(v % 1 === 0 ? v : v.toFixed(1), PAD_L - 4, y + 3);
+  }
+
+  // バー
+  data.forEach((v, i) => {
+    const x   = PAD_L + i * step + (step - barW) / 2;
+    const bH  = v > 0 ? Math.max(3, chartH * v / maxVal) : 0;
+    const y   = PAD_T + chartH - bH;
+    ctx.fillStyle = v > 0 ? 'rgba(99,102,241,0.85)' : 'rgba(99,102,241,0.12)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, barW, bH, 3);
+    else ctx.rect(x, y, barW, bH);
+    ctx.fill();
+  });
+
+  // X軸ラベル（7日おき）
+  ctx.fillStyle   = '#64748b';
+  ctx.textAlign   = 'center';
+  labels.forEach((lbl, i) => {
+    if (i % 7 !== 0) return;
+    const x = PAD_L + i * step + step / 2;
+    ctx.fillText(lbl, x, H - 6);
+  });
+}
+
+// ── ACTIONS ───────────────────────────────────────────
+// ── HELPERS ───────────────────────────────────────────
+function buildHistoryHTML(sessions, mat) {
+  if (sessions.length === 0) return '<div style="font-size:12px;color:var(--text3)">まだ記録がありません</div>';
+  let cumul = 0;
+  const cumuMap = {};
+  [...sessions].forEach(s => { cumul += s.pages; cumuMap[s.id] = cumul; });
+  return [...sessions].reverse().map(s2 => `
+    <div class="log-item">
+      <span class="log-date">${formatDate(s2.date)}</span>
+      <span class="log-pages">${fmtPages(s2.pages)} ${mat.unit}
+        <span style="color:var(--text3);font-weight:400">（累計 ${fmtPages(cumuMap[s2.id])}）</span>
+      </span>
+      <button class="log-del" onclick="deleteSession('${s2.id}')" title="削除">×</button>
+    </div>`).join('');
+}
+
+function buildStatsHTML(mat, s) {
+  let paceColor = 'ok';
+  if (mat.target && s.requiredPace !== null) {
+    if (s.pace >= s.requiredPace) paceColor = 'ok';
+    else if (s.pace >= s.requiredPace * 0.7) paceColor = 'warn';
+    else paceColor = 'danger';
+  }
+  let etaStatus = '';
+  if (mat.target && s.etaDate) {
+    const diff = diffDays(s.etaDate, mat.target);
+    if (diff > 0) etaStatus = `<span style="color:var(--green)">目標より${diff}日早い</span>`;
+    else if (diff === 0) etaStatus = `<span style="color:var(--green)">ちょうど目標日</span>`;
+    else etaStatus = `<span style="color:var(--red)">目標より${Math.abs(diff)}日遅れ</span>`;
+  }
+  return `
+    <div class="stat-card">
+      <div class="label">現在のペース</div>
+      <div class="value ${paceColor}">${s.pace > 0 ? s.pace.toFixed(1) : '—'}</div>
+      <div class="sub">${mat.unit}/日（${mat.paceDays > 0 ? '直近' + mat.paceDays + '日' : formatDate(s.paceEndDate) + 'まで'}平均）</div>
+    </div>
+    <div class="stat-card highlight">
+      <div class="label">このペースで完了</div>
+      <div class="value">${s.etaDays !== null ? (s.etaDays === 0 ? '完了！' : s.etaDays + '日後') : '—'}</div>
+      <div class="sub">${s.etaDate ? formatDate(s.etaDate) : ''} ${etaStatus}</div>
+    </div>
+    ${mat.target ? `
+    <div class="stat-card">
+      <div class="label">目標達成に必要なペース</div>
+      <div class="value">${s.requiredPace !== null ? s.requiredPace.toFixed(1) : '—'}</div>
+      <div class="sub">${mat.unit}/日（バッファー${mat.buffer}%込み、実質${s.effectiveDays}日）</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">目標日まで</div>
+      <div class="value ${s.daysToTarget < 7 ? 'danger' : s.daysToTarget < 30 ? 'warn' : ''}">${s.daysToTarget !== null ? s.daysToTarget + '日' : '—'}</div>
+      <div class="sub">予備日: ${s.bufferDays}日 / 勉強日: ${s.effectiveDays}日</div>
+    </div>` : ''}
+    <div class="stat-card">
+      <div class="label">連続勉強日数</div>
+      <div class="value">${s.streak > 0 ? s.streak + '日' : '—'}</div>
+      <div class="sub">${s.streak > 0 ? '🔥 継続中！' : '今日から始めよう'}</div>
+    </div>`;
+}
+
+// 記録追加/削除後の軽量更新（フォームは再構築しない）
+function refreshDynamic() {
+  if (!activeMaterialId) return;
+  const mat = getMaterial(activeMaterialId);
+  if (!mat) return;
+  const s = calcStats(activeMaterialId);
+  const sessions = getSessionsForMaterial(activeMaterialId);
+
+  // Progress
+  const progEl = document.getElementById('dyn-progress');
+  if (progEl) {
+    progEl.querySelector('.progress-fill').style.width = s.progressPct + '%';
+    progEl.querySelector('.progress-pct').textContent = s.progressPct.toFixed(1) + '%';
+    progEl.querySelectorAll('.progress-header span')[1].innerHTML =
+      `${fmtPages(s.pagesRead)} / ${fmtPages(mat.total)} ${mat.unit} &nbsp;｜&nbsp; 残り <strong>${fmtPages(s.remaining)} ${mat.unit}</strong>`;
+  }
+
+  // Stats cards
+  const statsEl = document.getElementById('dyn-stats');
+  if (statsEl) statsEl.innerHTML = buildStatsHTML(mat, s);
+
+  // History
+  const histEl = document.getElementById('dyn-history');
+  if (histEl) histEl.innerHTML = buildHistoryHTML(sessions, mat);
+
+  // Today badge
+  const todayEl = document.getElementById('dyn-today');
+  const todaySess = sessions.find(s2 => s2.date === today());
+  if (todayEl) todayEl.innerHTML = todaySess
+    ? `<div style="font-size:13px;color:var(--green);padding:8px 0">今日: ${fmtPages(todaySess.pages)} ${mat.unit}記録済み</div>`
+    : '';
+
+  // サイドバーは該当教材の mini-bar だけ更新
+  updateSidebarItem(activeMaterialId);
+  updateStreakBadge();
+}
+
+// ── LOG TAB SWITCHING ─────────────────────────────────
+let activeInputMode = 'delta'; // 'delta' | 'cumul'
+
+function switchLogTab(tab) {
+  activeLogTab = tab;
+  ['single','range'].forEach(t => {
+    const tabEl   = document.getElementById('tab-' + t);
+    const panelEl = document.getElementById('panel-' + t);
+    if (tabEl)   tabEl.classList.toggle('active', t === tab);
+    if (panelEl) panelEl.classList.toggle('active', t === tab);
+  });
+}
+
+function switchInputMode(mode) {
+  activeInputMode = mode;
+  const isDelta = mode === 'delta';
+  const deltaBtn  = document.getElementById('modeBtn-delta');
+  const cumulBtn  = document.getElementById('modeBtn-cumul');
+  const deltaDiv  = document.getElementById('mode-delta');
+  const cumulDiv  = document.getElementById('mode-cumul');
+  if (deltaBtn) deltaBtn.classList.toggle('active', isDelta);
+  if (cumulBtn) cumulBtn.classList.toggle('active', !isDelta);
+  if (deltaDiv) deltaDiv.style.display = isDelta ? '' : 'none';
+  if (cumulDiv) cumulDiv.style.display = isDelta ? 'none' : '';
+  updatePageHint();
+}
+
+let _hintTimer = null;
+function updatePageHint() {
+  clearTimeout(_hintTimer);
+  _hintTimer = setTimeout(_doUpdatePageHint, 150);
+}
+function _doUpdatePageHint() {
+  const hint = document.getElementById('pageHint');
+  if (!hint) return;
+  if (activeInputMode !== 'cumul') { hint.style.display = 'none'; return; }
+
+  const dateEl  = document.getElementById('logDate');
+  const untilEl = document.getElementById('logPageUntil');
+  if (!dateEl || !untilEl) return;
+
+  const date     = dateEl.value;
+  const mat      = getMaterial(activeMaterialId);
+  if (!mat || !date) { hint.style.display = 'none'; return; }
+
+  const prevCumul = getCumulativeBeforeDate(activeMaterialId, date);
+  const untilRaw  = untilEl.value.trim();
+  const until     = parseFloat(untilRaw);
+
+  hint.style.display = 'block';
+
+  // 空欄のとき：前回累計だけ案内（警告なし）
+  if (untilRaw === '' || isNaN(until)) {
+    hint.innerHTML = `前回までの累計: <strong>${fmtPages(prevCumul)} ${mat.unit}</strong>　→　このページ数より大きい値を入力してください`;
+    return;
+  }
+
+  const diff = Math.round((until - prevCumul) * 10) / 10;
+
+  // 前回累計以下のとき：黄色の注意（赤エラーにしない）
+  if (diff <= 0) {
+    hint.innerHTML = `<span style="color:var(--yellow)">前回までの累計（${fmtPages(prevCumul)} ${mat.unit}）と同じか小さい値です</span>`;
+    return;
+  }
+
+  // 正常：差分を緑で表示
+  hint.innerHTML = `前回まで <strong>${fmtPages(prevCumul)} ${mat.unit}</strong> → 今日は <span class="diff">+${fmtPages(diff)} ${mat.unit}</span> として記録されます`;
+}
+
+// ── RANGE PREVIEW ─────────────────────────────────────
+function updateRangePreview() {
+  const start = document.getElementById('rangeStart').value;
+  const end   = document.getElementById('rangeEnd').value;
+  const pages = parseInt(document.getElementById('rangePages').value);
+  const mode  = document.getElementById('rangeMode').value;
+  const preview = document.getElementById('rangePreview');
+
+  if (!start || !end || !pages || pages <= 0 || end < start) {
+    preview.style.display = 'none';
+    return;
+  }
+
+  const mat = getMaterial(activeMaterialId);
+  const days = diffDays(start, end) + 1;
+  // 小数第1位まで切り捨て、端数は最終日へ
+  const perDay = Math.floor((pages / days) * 10) / 10;
+  const lastDay = Math.round((pages - perDay * (days - 1)) * 10) / 10;
+
+  let html = '';
+  if (mode === 'even') {
+    html = `<strong>${formatDate(start)} 〜 ${formatDate(end)}</strong>（${days}日間）に合計 <strong>${pages.toLocaleString()} ${mat.unit}</strong> を均等配分<br>
+      → 1日あたり <strong>${fmtPages(perDay)} ${mat.unit}</strong>${lastDay !== perDay ? `、最終日のみ <strong>${fmtPages(lastDay)} ${mat.unit}</strong>` : ''}`;
+  } else if (mode === 'first') {
+    html = `<strong>${formatDate(start)}</strong> に <strong>${pages.toLocaleString()} ${mat.unit}</strong> をまとめて記録`;
+  } else {
+    html = `<strong>${formatDate(end)}</strong> に <strong>${pages.toLocaleString()} ${mat.unit}</strong> をまとめて記録`;
+  }
+
+  // Check for existing records in range
+  const existing = db.sessions.filter(s => s.materialId === activeMaterialId && s.date >= start && s.date <= end);
+  if (existing.length > 0) {
+    html += `<br><span style="color:var(--yellow)">⚠️ この期間に既存の記録が ${existing.length} 件あります（上書きされます）</span>`;
+  }
+
+  preview.innerHTML = html;
+  preview.style.display = 'block';
+}
+
+// ── TOAST ─────────────────────────────────────────────
+function showToast(msg, type) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:24px;font-size:13px;font-weight:600;z-index:9999;transition:opacity .3s;pointer-events:none';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.background = type === 'error' ? '#7f1d1d' : '#064e3b';
+  t.style.color       = type === 'error' ? '#fca5a5' : '#6ee7b7';
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2500);
+}
+
+// ── RANGE LOG ─────────────────────────────────────────
+function addLogRange() {
+  try {
+    const startEl = document.getElementById('rangeStart');
+    const endEl   = document.getElementById('rangeEnd');
+    const pagesEl = document.getElementById('rangePages');
+    const modeEl  = document.getElementById('rangeMode');
+
+    if (!startEl || !endEl || !pagesEl || !modeEl) {
+      showToast('入力欄が見つかりません', 'error'); return;
+    }
+
+    const start = startEl.value;
+    const end   = endEl.value;
+    const pages = parseFloat(pagesEl.value);
+    const mode  = modeEl.value;
+
+    if (!start) { showToast('開始日を入力してください', 'error'); startEl.focus(); return; }
+    if (!end)   { showToast('終了日を入力してください', 'error'); endEl.focus();   return; }
+    if (!pages || pages <= 0) { showToast('合計ページ数を入力してください', 'error'); pagesEl.focus(); return; }
+    if (end < start) { showToast('終了日は開始日以降にしてください', 'error'); return; }
+
+    const dayCount = diffDays(start, end) + 1;
+
+    // Build entries
+    const entries = [];
+    if (mode === 'even') {
+      // 小数第1位まで切り捨て、端数は最終日へ
+      const perDay     = Math.floor((pages / dayCount) * 10) / 10;
+      const lastDayPg  = Math.round((pages - perDay * (dayCount - 1)) * 10) / 10;
+      for (let i = 0; i < dayCount; i++) {
+        const d = addDays(start, i);
+        const p = (i === dayCount - 1) ? lastDayPg : perDay;
+        if (p > 0) entries.push({ date: d, pages: p });
+      }
+    } else if (mode === 'first') {
+      entries.push({ date: start, pages });
+    } else {
+      entries.push({ date: end, pages });
+    }
+
+    // Remove existing sessions in range, then add new ones
+    db.sessions = db.sessions.filter(s =>
+      !(s.materialId === activeMaterialId && s.date >= start && s.date <= end)
+    );
+    entries.forEach(e => {
+      db.sessions.push({ id: uid(), materialId: activeMaterialId, date: e.date, pages: e.pages });
+    });
+
+    save();
+
+    // 即時フィードバック
+    const btn = document.querySelector('#panel-range .btn-primary');
+    if (btn) { btn.textContent = '✓'; btn.style.background = 'var(--green)'; btn.disabled = true; }
+
+    const label = mode === 'even' ? `${dayCount}日分（各日均等）` : `${mode === 'first' ? formatDate(start) : formatDate(end)} にまとめて`;
+    showToast(`✓ ${pages.toLocaleString()} ページを${label}記録しました`);
+
+    setTimeout(() => {
+      refreshDynamic();
+      if (btn) { btn.textContent = 'まとめて記録'; btn.style.background = ''; btn.disabled = false; }
+    }, 0);
+
+  } catch (err) {
+    console.error('addLogRange error:', err);
+    showToast('エラーが発生しました: ' + err.message, 'error');
+  }
+}
+
+function addLog() {
+  const dateEl  = document.getElementById('logDate');
+  const date    = dateEl ? dateEl.value : '';
+  if (!date) { showToast('日付を入力してください', 'error'); return; }
+
+  let pages;
+  if (activeInputMode === 'cumul') {
+    const untilEl = document.getElementById('logPageUntil');
+    const until   = parseFloat(untilEl ? untilEl.value : '');
+    if (isNaN(until) || until <= 0) { showToast('読んだページまでの数を入力してください', 'error'); return; }
+    const prevCumul = getCumulativeBeforeDate(activeMaterialId, date);
+    pages = Math.round((until - prevCumul) * 10) / 10;
+    if (pages <= 0) { showToast(`前回の累計（${fmtPages(prevCumul)}）より小さい値です`, 'error'); return; }
+  } else {
+    const pagesEl = document.getElementById('logPages');
+    pages = parseFloat(pagesEl ? pagesEl.value : '');
+    if (isNaN(pages) || pages <= 0) { showToast('読んだ量を入力してください', 'error'); return; }
+  }
+
+  // 同日の既存記録チェック
+  const existing = db.sessions.find(s => s.materialId === activeMaterialId && s.date === date);
+  if (existing) {
+    if (!confirm(`${formatDate(date)}の記録（${fmtPages(existing.pages)}）を${fmtPages(pages)}に上書きしますか？`)) return;
+    existing.pages = pages;
+  } else {
+    db.sessions.push({ id: uid(), materialId: activeMaterialId, date, pages });
+  }
+
+  // ── 保存（同期・高速）
+  save();
+
+  // ── 即時フィードバック：入力欄クリア＋ボタン一時変更
+  const btn = document.querySelector('#panel-single .btn-primary');
+  if (btn) { btn.textContent = '✓'; btn.style.background = 'var(--green)'; }
+  if (activeInputMode === 'cumul') {
+    const el = document.getElementById('logPageUntil');
+    if (el) el.value = '';
+  } else {
+    const el = document.getElementById('logPages');
+    if (el) el.value = '';
+  }
+
+  // ── DOM 更新は次フレームに回す（ブラウザが先にボタン変化を描画できる）
+  setTimeout(() => {
+    refreshDynamic();
+    updatePageHint();
+    if (btn) { btn.textContent = '記録する'; btn.style.background = ''; }
+  }, 0);
+}
+
+function clearAllSessions() {
+  const mat = getMaterial(activeMaterialId);
+  if (!mat) return;
+  if (!confirm(`「${mat.title}」の学習記録をすべて削除しますか？\nこの操作は元に戻せません。`)) return;
+  db.sessions = db.sessions.filter(s => s.materialId !== activeMaterialId);
+  save();
+  renderMain();
+  renderSidebar();
+}
+
+function deleteSession(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  db.sessions = db.sessions.filter(s => s.id !== id);
+  save();
+  setTimeout(() => { refreshDynamic(); }, 0);
+}
+
+function updateSetting(key, value) {
+  const mat = getMaterial(activeMaterialId);
+  if (key === 'buffer') mat.buffer = parseInt(value) || 0;
+  else if (key === 'paceDays') mat.paceDays = parseInt(value);
+  else if (key === 'target') mat.target = value || null;
+  save();
+  renderSidebar();
+  renderMain();
+}
+
+function deleteMaterial(id) {
+  if (!confirm('この教材と全ての学習記録を削除しますか？')) return;
+  db.materials = db.materials.filter(m => m.id !== id);
+  db.sessions = db.sessions.filter(s => s.materialId !== id);
+  activeMaterialId = db.materials.length > 0 ? db.materials[0].id : null;
+  save();
+  renderSidebar();
+  renderMain();
+}
+
+// ── MODAL ─────────────────────────────────────────────
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = '教材を追加';
+  document.getElementById('editId').value = '';
+  document.getElementById('matTitle').value = '';
+  document.getElementById('matTotal').value = '';
+  document.getElementById('matUnit').value = 'ページ';
+  document.getElementById('matStart').value = today();
+  document.getElementById('matTarget').value = '';
+  document.getElementById('matBuffer').value = '10';
+  document.getElementById('matPaceDays').value = '7';
+  document.getElementById('addModal').style.display = 'flex';
+  setTimeout(() => document.getElementById('matTitle').focus(), 50);
+}
+
+function openEditModal(id) {
+  const mat = getMaterial(id);
+  document.getElementById('modalTitle').textContent = '教材を編集';
+  document.getElementById('editId').value = id;
+  document.getElementById('matTitle').value = mat.title;
+  document.getElementById('matTotal').value = mat.total;
+  document.getElementById('matUnit').value = mat.unit;
+  document.getElementById('matStart').value = mat.start;
+  document.getElementById('matTarget').value = mat.target || '';
+  document.getElementById('matBuffer').value = mat.buffer;
+  document.getElementById('matPaceDays').value = mat.paceDays;
+  document.getElementById('addModal').style.display = 'flex';
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').style.display = 'none';
+}
+
+function closeModal(e, id) {
+  if (e.target === document.getElementById(id)) {
+    document.getElementById(id).style.display = 'none';
+  }
+}
+
+function saveMaterial() {
+  const title = document.getElementById('matTitle').value.trim();
+  const total = parseInt(document.getElementById('matTotal').value);
+  const unit = document.getElementById('matUnit').value;
+  const start = document.getElementById('matStart').value;
+  const target = document.getElementById('matTarget').value || null;
+  const buffer = parseInt(document.getElementById('matBuffer').value) || 0;
+  const paceDays = parseInt(document.getElementById('matPaceDays').value);
+  const editId = document.getElementById('editId').value;
+
+  if (!title || !total || total <= 0) { alert('教材名と総量を入力してください'); return; }
+  if (target && target <= start) { alert('目標日は開始日より後に設定してください'); return; }
+
+  if (editId) {
+    const mat = getMaterial(editId);
+    Object.assign(mat, { title, total, unit, start, target, buffer, paceDays });
+  } else {
+    db.materials.push({ id: uid(), title, total, unit, start, target, buffer, paceDays });
+    activeMaterialId = db.materials[db.materials.length - 1].id;
+  }
+  save();
+  closeAddModal();
+  renderSidebar();
+  renderMain();
+}
+
+// ── QR CODE ───────────────────────────────────────────
+function showQR() {
+  const url = window.location.href;
+  document.getElementById('qrUrl').textContent = url;
+  document.getElementById('qrModal').style.display = 'flex';
+  // Use qrserver.com API — works without any JS library
+  const apiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&format=png&data=' + encodeURIComponent(url);
+  const img = document.getElementById('qrImg');
+  img.src = apiUrl;
+  img.onerror = () => {
+    // Fallback: show a placeholder if offline
+    img.style.display = 'none';
+    img.insertAdjacentHTML('afterend', '<p style="color:var(--yellow);font-size:12px;margin:12px 0">⚠️ QRコードの生成にはインターネット接続が必要です</p>');
+  };
+}
+
+// ── CLOUD SYNC ────────────────────────────────────────
+let syncCfg = null; // { firebaseUrl, syncKey, lastSync }
+
+function loadSyncCfg() {
+  const raw = localStorage.getItem('studyTrackerSync');
+  if (raw) syncCfg = JSON.parse(raw);
+}
+
+function persistSyncCfg() {
+  localStorage.setItem('studyTrackerSync', JSON.stringify(syncCfg));
+}
+
+function openSyncModal() {
+  const modal = document.getElementById('syncModal');
+  if (syncCfg) {
+    document.getElementById('syncSetupView').style.display = 'none';
+    document.getElementById('syncStatusView').style.display = 'block';
+    document.getElementById('syncSaveBtn').style.display = 'none';
+    document.getElementById('syncKeyDisplay').textContent = syncCfg.syncKey;
+    document.getElementById('syncLastTime').textContent = syncCfg.lastSync
+      ? new Date(syncCfg.lastSync).toLocaleString('ja-JP') : '—';
+  } else {
+    document.getElementById('syncSetupView').style.display = 'block';
+    document.getElementById('syncStatusView').style.display = 'none';
+    document.getElementById('syncSaveBtn').style.display = '';
+  }
+  modal.style.display = 'flex';
+}
+
+function generateSyncKey() {
+  const key = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
+  document.getElementById('syncKey').value = key;
+}
+
+function saveSyncConfig() {
+  const url = document.getElementById('syncFirebaseUrl').value.trim().replace(/\/$/, '');
+  const key = document.getElementById('syncKey').value.trim();
+  if (!url) { showToast('Firebase URLを入力してください', 'error'); return; }
+  if (!key) { showToast('同期キーを入力してください', 'error'); return; }
+  syncCfg = { firebaseUrl: url, syncKey: key, lastSync: null };
+  persistSyncCfg();
+  document.getElementById('syncModal').style.display = 'none';
+  showToast('✓ 接続しました。データをアップロードします…');
+  pushToCloud(false);
+}
+
+function disconnectSync() {
+  if (!confirm('クラウド同期を解除しますか？\nローカルのデータは残ります。')) return;
+  syncCfg = null;
+  localStorage.removeItem('studyTrackerSync');
+  updateSyncBtn();
+  document.getElementById('syncModal').style.display = 'none';
+  showToast('同期を解除しました');
+}
+
+function updateSyncBtn() {
+  const btn = document.getElementById('syncBtn');
+  if (!btn) return;
+  btn.textContent = syncCfg ? '☁️ 同期中' : '☁️ 同期';
+  btn.style.color = syncCfg ? 'var(--green)' : '';
+  btn.style.borderColor = syncCfg ? 'var(--green)' : '';
+}
+
+async function pushToCloud(showNotice) {
+  if (!syncCfg) return;
+  try {
+    const url = `${syncCfg.firebaseUrl}/study-tracker-data/${syncCfg.syncKey}.json`;
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(db)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    syncCfg.lastSync = Date.now();
+    persistSyncCfg();
+    updateSyncBtn();
+    if (showNotice) showToast('⬆️ アップロード完了');
+  } catch (e) {
+    if (showNotice) showToast('アップロード失敗: ' + e.message, 'error');
+  }
+}
+
+async function pullFromCloud(showNotice) {
+  if (!syncCfg) return;
+  try {
+    const url = `${syncCfg.firebaseUrl}/study-tracker-data/${syncCfg.syncKey}.json`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!data) { if (showNotice) showToast('クラウドにデータがありません', 'error'); return; }
+    db = data;
+    save();
+    activeMaterialId = db.materials.length > 0 ? db.materials[0].id : null;
+    renderSidebar();
+    renderMain();
+    syncCfg.lastSync = Date.now();
+    persistSyncCfg();
+    updateSyncBtn();
+    if (showNotice) showToast('⬇️ ダウンロード完了');
+  } catch (e) {
+    if (showNotice) showToast('ダウンロード失敗: ' + e.message, 'error');
+  }
+}
+
+// saveの後に自動アップロード（元のsave関数をラップ）
+const _origSave = save;
+save = function() {
+  _origSave();
+  if (syncCfg) pushToCloud(false);
+};
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.getElementById('addModal').style.display = 'none';
+    document.getElementById('qrModal').style.display = 'none';
+    document.getElementById('syncModal').style.display = 'none';
+  }
+  if (e.key === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openAddModal(); }
+});
+
+// ── INIT ──────────────────────────────────────────────
+load();
+loadSyncCfg();
+if (db.materials.length > 0) activeMaterialId = db.materials[0].id;
+renderSidebar();
+renderMain();
+updateSyncBtn();
+// 起動時にクラウドから最新データを取得
+if (syncCfg) pullFromCloud(false);
+</script>
+</body>
+</html>
