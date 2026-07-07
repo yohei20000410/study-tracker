@@ -1338,6 +1338,15 @@ async function pullFromCloud(showNotice) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (!data) { if (showNotice) showToast('クラウドにデータがありません', 'error'); return; }
+    // Firebaseは空配列を保存しないので補完
+    data.materials = data.materials || [];
+    data.sessions = data.sessions || [];
+    // クラウドが空でローカルにデータがある場合は上書きせずアップロードする
+    if (data.materials.length === 0 && db.materials.length > 0) {
+      pushToCloud(false);
+      if (showNotice) showToast('クラウドが空のためローカルのデータをアップロードしました');
+      return;
+    }
     db = data;
     save();
     activeMaterialId = db.materials.length > 0 ? db.materials[0].id : null;
